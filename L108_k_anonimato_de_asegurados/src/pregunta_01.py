@@ -1,3 +1,11 @@
+import json
+from pathlib import Path
+
+import pandas as pd
+
+K = 5
+
+
 def pregunta_01():
     """
     Una aseguradora quiere publicar datos de sus afiliados para que un grupo
@@ -80,4 +88,88 @@ def pregunta_01():
         }
     """
 
-    raise NotImplementedError
+    base = Path(__file__).resolve().parents[1]
+    carpeta_salida = base / "submission"
+    carpeta_salida.mkdir(parents=True, exist_ok=True)
+
+    datos = pd.read_csv(base / "data" / "insurance.csv.gz")
+
+    # generalizacion de edad, bmi y numero de hijos
+    datos["age_group"] = pd.cut(
+        datos["age"],
+        bins=[0, 29, 39, 49, 200],
+        labels=["18-29", "30-39", "40-49", "50-64"],
+    ).astype(str)
+    datos["bmi_group"] = pd.cut(
+        datos["bmi"],
+        bins=[0, 18.5, 25, 30, 1000],
+        labels=["bajo peso", "normal", "sobrepeso", "obesidad"],
+        right=False,
+    ).astype(str)
+    datos["children_group"] = datos["children"].map(
+        lambda n: "0" if n == 0 else ("1-2" if n <= 2 else "3+")
+    )
+
+    # riesgo con los cuasi-identificadores originales
+    tam_original = datos.groupby(
+        ["age", "sex", "bmi", "children", "region"]
+    ).size()
+    k_original = int(tam_original.min())
+    unicos_original = int((tam_original == 1).sum())
+
+    def evaluar(quasi):
+        # tamano de la clase a la que pertenece cada fila
+        tam_fila = datos.groupby(quasi)["smoker"].transform("size")
+        publicados = datos[tam_fila >= K]
+
+        # clases sin diversidad: todos fuman o ninguno fuma
+        por_clase = publicados.groupby(quasi)["smoker"].agg(
+            ["nunique", "size"]
+        )
+        sin_diversidad = por_clase[por_clase["nunique"] == 1]
+
+        resumen = {
+            "quasi_identifiers": quasi,
+            "equivalence_classes": int(datos.groupby(quasi).ngroups),
+            "k_before_suppression": int(tam_fila.min()),
+            "suppressed_records": int((tam_fila < K).sum()),
+            "published_records": int(len(publicados)),
+            "published_classes": int(len(por_clase)),
+            "classes_without_smoker_diversity": int(len(sin_diversidad)),
+            "records_without_smoker_diversity": int(sin_diversidad["size"].sum()),
+        }
+        return resumen, publicados
+
+    esquemas = {
+        "with_children": ["age_group", "sex", "bmi_group", "children_group", "region"],
+        "without_children": ["age_group", "sex", "bmi_group", "region"],
+    }
+    resultados = {nombre: evaluar(cols) for nombre, cols in esquemas.items()}
+
+    # me quedo con el esquema que suprime menos registros
+    elegido = min(
+        resultados, key=lambda n: resultados[n][0]["suppressed_records"]
+    )
+    publicados = resultados[elegido][1]
+
+    reporte = {
+        "original_k": k_original,
+        "original_unique_records": unicos_original,
+        "schemes": {nombre: res[0] for nombre, res in resultados.items()},
+        "selected_scheme": elegido,
+        "mean_charges_original": float(datos["charges"].mean()),
+        "mean_charges_published": float(publicados["charges"].mean()),
+        "smoker_rate_original": float((datos["smoker"] == "yes").mean()),
+        "smoker_rate_published": float((publicados["smoker"] == "yes").mean()),
+    }
+
+    # archivos de salida
+    columnas_salida = esquemas[elegido] + ["smoker", "charges"]
+    publicados[columnas_salida].to_csv(
+        carpeta_salida / "insurance_published.csv", index=False
+    )
+    (carpeta_salida / "privacy_report.json").write_text(
+        json.dumps(reporte, ensure_ascii=False, indent=4), encoding="utf-8"
+    )
+
+    return reporte
