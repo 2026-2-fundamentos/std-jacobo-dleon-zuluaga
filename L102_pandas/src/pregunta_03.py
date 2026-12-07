@@ -1,3 +1,8 @@
+from pathlib import Path
+
+import pandas as pd
+
+
 def pregunta_03():
     """
     Usando `data/tbl0.tsv`, cuente cuántos registros hay para cada categoría
@@ -13,4 +18,8 @@ def pregunta_03():
         ...
     """
 
-    raise NotImplementedError
+    ruta = Path(__file__).resolve().parents[1] / "data" / "tbl0.tsv"
+    tabla = pd.read_csv(ruta, sep="\t")
+
+    # value_counts cuenta por categoria, luego ordeno por indice
+    return tabla["c1"].value_counts().sort_index()

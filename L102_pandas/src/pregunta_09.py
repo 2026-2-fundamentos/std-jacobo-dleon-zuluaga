@@ -1,3 +1,8 @@
+from pathlib import Path
+
+import pandas as pd
+
+
 def pregunta_09():
     """
     Retorne la tabla `data/tbl0.tsv` completa con una columna adicional
@@ -13,4 +18,11 @@ def pregunta_09():
         ...
     """
 
-    raise NotImplementedError
+    ruta = Path(__file__).resolve().parents[1] / "data" / "tbl0.tsv"
+    tabla = pd.read_csv(ruta, sep="\t")
+
+    # la fecha es aaaa-mm-dd, el año es lo que hay antes del primer guion
+    resultado = tabla.copy()
+    resultado["year"] = resultado["c3"].str.split("-").str[0]
+
+    return resultado

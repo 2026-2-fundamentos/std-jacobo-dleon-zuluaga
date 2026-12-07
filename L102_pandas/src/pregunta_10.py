@@ -1,3 +1,8 @@
+from pathlib import Path
+
+import pandas as pd
+
+
 def pregunta_10():
     """
     Usando `data/tbl0.tsv`, construya para cada categoría de la columna `c1`
@@ -15,4 +20,12 @@ def pregunta_10():
         ...
     """
 
-    raise NotImplementedError
+    ruta = Path(__file__).resolve().parents[1] / "data" / "tbl0.tsv"
+    tabla = pd.read_csv(ruta, sep="\t")
+
+    # ordeno los valores de cada categoria y los uno con ":"
+    union = tabla.groupby("c1")["c2"].agg(
+        lambda valores: ":".join(str(v) for v in sorted(valores))
+    )
+
+    return union.sort_index().to_frame(name="c2")

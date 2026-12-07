@@ -1,3 +1,8 @@
+from pathlib import Path
+
+import pandas as pd
+
+
 def pregunta_13():
     """
     Combine las tablas `data/tbl0.tsv` y `data/tbl2.tsv` usando la columna
@@ -15,4 +20,14 @@ def pregunta_13():
         ...
     """
 
-    raise NotImplementedError
+    ruta = Path(__file__).resolve().parents[1] / "data" / "tbl0.tsv"
+    tbl0 = pd.read_csv(ruta, sep="\t")
+
+    ruta = Path(__file__).resolve().parents[1] / "data" / "tbl2.tsv"
+    tbl2 = pd.read_csv(ruta, sep="\t")
+
+    # unir por c0 y sumar c5b por categoria
+    unido = pd.merge(tbl0, tbl2, on="c0")
+    sumas = unido.groupby("c1")["c5b"].sum()
+
+    return sumas.sort_index()

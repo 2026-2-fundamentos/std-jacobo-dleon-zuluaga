@@ -1,3 +1,8 @@
+from pathlib import Path
+
+import pandas as pd
+
+
 def pregunta_08():
     """
     Retorne la tabla `data/tbl0.tsv` completa con una columna adicional
@@ -12,4 +17,11 @@ def pregunta_08():
         ...
     """
 
-    raise NotImplementedError
+    ruta = Path(__file__).resolve().parents[1] / "data" / "tbl0.tsv"
+    tabla = pd.read_csv(ruta, sep="\t")
+
+    # copio la tabla para no tocar la original y agrego la columna al final
+    resultado = tabla.copy()
+    resultado["suma"] = resultado["c0"] + resultado["c2"]
+
+    return resultado
