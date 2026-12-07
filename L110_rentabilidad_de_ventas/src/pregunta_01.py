@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 
 
@@ -50,4 +52,96 @@ def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         ...
     """
 
-    raise NotImplementedError
+    base = Path(__file__).resolve().parents[1]
+    carpeta_salida = base / "submission"
+    carpeta_salida.mkdir(parents=True, exist_ok=True)
+
+    # el csv usa ; como separador y coma decimal
+    df = pd.read_csv(
+        base / "data" / "superstore_orders.csv.gz",
+        sep=";",
+        decimal=",",
+        encoding="utf-8-sig",
+    )
+
+    # perdida de cada linea (positiva, 0 si no hubo perdida)
+    df["con_perdida"] = df["Profit"] < 0
+    df["perdida"] = (-df["Profit"]).where(df["con_perdida"], 0.0)
+
+    # 1. resumen general
+    ventas = df["Sales"].sum()
+    utilidad = df["Profit"].sum()
+    n_lineas = len(df)
+    n_perdida = df["con_perdida"].sum()
+    resumen = pd.DataFrame(
+        {
+            "lines": [n_lineas],
+            "orders": [df["Order ID"].nunique()],
+            "sales": [ventas],
+            "profit": [utilidad],
+            "profit_margin": [utilidad / ventas],
+            "loss_lines": [n_perdida],
+            "loss_line_rate": [n_perdida / n_lineas],
+            "lost_profit": [df["perdida"].sum()],
+        }
+    )
+
+    # 2. resumen por rango de descuento
+    nombres_rangos = ["0%", "1%-5%", "6%-10%", "más de 10%"]
+    df["discount_band"] = pd.cut(
+        df["Discount"],
+        bins=[-float("inf"), 0, 0.05, 0.10, float("inf")],
+        labels=nombres_rangos,
+    )
+    por_rango = df.groupby("discount_band", observed=False).agg(
+        lines=("Profit", "size"),
+        sales=("Sales", "sum"),
+        profit=("Profit", "sum"),
+        loss_line_rate=("con_perdida", "mean"),
+        lost_profit=("perdida", "sum"),
+    )
+    por_rango["profit_margin"] = por_rango["profit"] / por_rango["sales"]
+    descuentos = por_rango.reset_index()[
+        [
+            "discount_band",
+            "lines",
+            "sales",
+            "profit",
+            "profit_margin",
+            "loss_line_rate",
+            "lost_profit",
+        ]
+    ]
+    descuentos["discount_band"] = descuentos["discount_band"].astype(str)
+
+    # 3. segmento-categoria con mas utilidad perdida (minimo 100 lineas)
+    segmentos = df.groupby(["Customer Segment", "Product Category"]).agg(
+        lines=("Profit", "size"),
+        sales=("Sales", "sum"),
+        profit=("Profit", "sum"),
+        lost_profit=("perdida", "sum"),
+    )
+    segmentos = segmentos[segmentos["lines"] >= 100].reset_index()
+    segmentos["profit_margin"] = segmentos["profit"] / segmentos["sales"]
+    prioritarios = (
+        segmentos.sort_values("lost_profit", ascending=False)
+        .head(5)
+        .reset_index(drop=True)[
+            [
+                "Customer Segment",
+                "Product Category",
+                "lines",
+                "sales",
+                "profit",
+                "profit_margin",
+                "lost_profit",
+            ]
+        ]
+    )
+
+    # guardo los tres archivos
+    resumen.to_csv(carpeta_salida / "profitability_summary.csv", index=False)
+    descuentos.to_csv(carpeta_salida / "discount_summary.csv", index=False)
+    prioritarios.to_csv(carpeta_salida / "priority_segments.csv", index=False)
+
+    return resumen, descuentos, prioritarios
