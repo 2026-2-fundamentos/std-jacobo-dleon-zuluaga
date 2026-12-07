@@ -1,3 +1,9 @@
+import re
+from pathlib import Path
+
+import pandas as pd
+
+
 def pregunta_01():
     """
     El archivo `data/clusters_report.txt` es un reporte de clústeres de
@@ -26,4 +32,36 @@ def pregunta_01():
         ...
     """
 
-    raise NotImplementedError
+    # lee el reporte linea por linea y arma un diccionario por cluster
+    ruta = Path(__file__).resolve().parents[1] / "data" / "clusters_report.txt"
+    patron = re.compile(r"^\s*(\d+)\s+(\d+)\s+(\d+,\d+)\s*%\s*(.*)$")
+
+    clusters = []
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        m = patron.match(linea)
+        if m:
+            # linea con numeros: empieza un cluster nuevo
+            numero, cantidad, porcentaje, texto = m.groups()
+            clusters.append(
+                {
+                    "cluster": int(numero),
+                    "cantidad_de_palabras_clave": int(cantidad),
+                    "porcentaje_de_palabras_clave": float(porcentaje.replace(",", ".")),
+                    "principales_palabras_clave": texto,
+                }
+            )
+        elif clusters and linea.strip():
+            # linea de continuacion: se pega al cluster anterior
+            clusters[-1]["principales_palabras_clave"] += " " + linea
+
+    df = pd.DataFrame(clusters)
+
+    # saco espacios repetidos, dejo ", " entre palabras y quito el punto final
+    df["principales_palabras_clave"] = (
+        df["principales_palabras_clave"]
+        .str.replace(r"\s+", " ", regex=True)
+        .str.replace(r"\s*,\s*", ", ", regex=True)
+        .str.strip(" .,")
+    )
+
+    return df
