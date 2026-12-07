@@ -1,3 +1,19 @@
+from pathlib import Path
+
+import pandas as pd
+
+
+def leer_division(carpeta_division):
+    # una fila por archivo; la carpeta padre es el sentimiento
+    frases = []
+    etiquetas = []
+    for carpeta in sorted(p for p in carpeta_division.iterdir() if p.is_dir()):
+        for archivo in sorted(carpeta.glob("*.txt")):
+            frases.append(archivo.read_text(encoding="utf-8").strip())
+            etiquetas.append(carpeta.name)
+    return pd.DataFrame({"phrase": frases, "target": etiquetas})
+
+
 def pregunta_01():
     """
     Las frases de este laboratorio no están en una tabla, sino en miles de
@@ -26,4 +42,11 @@ def pregunta_01():
         ...
     """
 
-    raise NotImplementedError
+    base = Path(__file__).resolve().parents[1]
+    salida = base / "submission"
+    salida.mkdir(exist_ok=True)
+
+    # train y test se procesan igual, cada uno a su csv
+    for division in ["train", "test"]:
+        df = leer_division(base / "data" / division)
+        df.to_csv(salida / f"{division}_dataset.csv", index=False)
