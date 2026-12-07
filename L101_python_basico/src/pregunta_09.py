@@ -1,3 +1,8 @@
+import gzip
+from collections import Counter
+from pathlib import Path
+
+
 def pregunta_09():
     """
     Cuente cuántas veces aparece cada clave en la quinta columna (`metrics`)
@@ -9,4 +14,15 @@ def pregunta_09():
         {"aaa": 13, "bbb": 16, "ccc": 23, ...}
     """
 
-    raise NotImplementedError
+    ruta = Path(__file__).resolve().parents[1] / "data" / "data.csv.gz"
+
+    # cada linea es un registro con las columnas separadas por tab
+    with gzip.open(ruta, "rt", encoding="utf-8") as archivo:
+        filas = [linea.rstrip("\n").split("\t") for linea in archivo if linea.strip()]
+
+    conteo = Counter()
+    for fila in filas:
+        for par in fila[4].split(","):
+            conteo[par.split(":")[0]] += 1
+
+    return dict(sorted(conteo.items()))

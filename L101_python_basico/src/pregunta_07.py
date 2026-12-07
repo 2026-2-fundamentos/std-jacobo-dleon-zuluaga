@@ -1,3 +1,7 @@
+import gzip
+from pathlib import Path
+
+
 def pregunta_07():
     """
     Para cada valor distinto de la segunda columna (`value`), construya la
@@ -11,4 +15,14 @@ def pregunta_07():
         [(0, ["C"]), (1, ["E", "B", "E"]), (2, ["A", "E"]), ...]
     """
 
-    raise NotImplementedError
+    ruta = Path(__file__).resolve().parents[1] / "data" / "data.csv.gz"
+
+    # cada linea es un registro con las columnas separadas por tab
+    with gzip.open(ruta, "rt", encoding="utf-8") as archivo:
+        filas = [linea.rstrip("\n").split("\t") for linea in archivo if linea.strip()]
+
+    letras_por_valor = {}
+    for fila in filas:
+        letras_por_valor.setdefault(int(fila[1]), []).append(fila[0])
+
+    return sorted(letras_por_valor.items())
