@@ -25,3 +25,9 @@
 --
 --  Escriba su consulta debajo de esta línea.
 --
+-- el anio sale de la fecha con strftime
+SELECT strftime('%Y', c23) AS YEAR,
+       AVG(c21) AS "avg(c21)"
+FROM tbl2
+GROUP BY YEAR
+ORDER BY YEAR;

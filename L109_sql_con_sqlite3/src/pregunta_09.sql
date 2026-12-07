@@ -21,3 +21,8 @@
 --
 --  Escriba su consulta debajo de esta línea.
 --
+-- ordeno por c21 y tomo solo la primera fila
+SELECT *
+FROM tbl2
+ORDER BY c21 ASC
+LIMIT 1;

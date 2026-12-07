@@ -24,3 +24,7 @@
 --
 --  Escriba su consulta debajo de esta línea.
 --
+-- comparo la primera letra de c16 con K0
+SELECT K0, c16
+FROM tbl1
+WHERE SUBSTR(c16, 1, 1) = K0;

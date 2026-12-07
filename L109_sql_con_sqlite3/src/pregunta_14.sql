@@ -27,3 +27,11 @@
 --
 --  Escriba su consulta debajo de esta línea.
 --
+-- uno las dos tablas por K1 antes de agrupar
+SELECT a.K0,
+       AVG(b.c21) AS "avg(c21)"
+FROM tbl1 AS a
+INNER JOIN tbl2 AS b ON a.K1 = b.K1
+WHERE a.c13 > 400
+GROUP BY a.K0
+ORDER BY a.K0;

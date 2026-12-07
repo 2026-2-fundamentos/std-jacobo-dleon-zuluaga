@@ -26,3 +26,8 @@
 --
 --  Escriba su consulta debajo de esta línea.
 --
+-- orden ascendente por fecha y me quedo con las 5 primeras
+SELECT *
+FROM tbl1
+ORDER BY c14
+LIMIT 5;

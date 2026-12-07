@@ -21,3 +21,5 @@
 --
 --  Escriba su consulta debajo de esta línea.
 --
+SELECT COUNT(1) AS cantidad
+FROM tbl1;
