@@ -1,4 +1,11 @@
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
+
+ACTIVITY_DIR = Path(__file__).resolve().parents[1]
+DEADLINE_DAYS = 15
+DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -61,4 +68,81 @@ def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         ...
     """
 
-    raise NotImplementedError
+    data_dir = ACTIVITY_DIR / "data"
+    submission_dir = ACTIVITY_DIR / "submission"
+    submission_dir.mkdir(parents=True, exist_ok=True)
+
+    # leo cada canal, quito filas identicas y le pongo el nombre del canal
+    frames = []
+    for channel, file_name in [
+        ("letter", "historical_requests_letter.csv.gz"),
+        ("web", "historical_requests_web.csv.gz"),
+    ]:
+        df = pd.read_csv(data_dir / file_name).drop_duplicates()
+        df["channel"] = channel
+        frames.append(df)
+    requests = pd.concat(frames, ignore_index=True)
+
+    requests["in_date"] = pd.to_datetime(requests["in_date"])
+    requests["out_date"] = pd.to_datetime(requests["out_date"])
+    requests["year"] = requests["in_date"].dt.year
+    requests["answered"] = requests["out_date"].notna()
+    requests["pending"] = ~requests["answered"]
+
+    # dias calendario (queda NaN en las pendientes)
+    requests["calendar_days"] = (requests["out_date"] - requests["in_date"]).dt.days
+
+    # dias habiles: lunes a viernes desde el dia siguiente a la entrada hasta la respuesta incluida
+    # busday_count no acepta fechas vacias, asi que solo calculo con las respondidas
+    done = requests[requests["answered"]]
+    start = done["in_date"].values.astype("datetime64[D]") + 1
+    end = done["out_date"].values.astype("datetime64[D]") + 1
+    requests["business_days"] = np.nan
+    requests.loc[done.index, "business_days"] = np.busday_count(start, end)
+
+    # cumple si fue respondida en 15 dias habiles o menos (las pendientes dan False)
+    requests["on_time"] = requests["business_days"] <= DEADLINE_DAYS
+
+    # resumen por canal
+    channel_summary = (
+        requests.groupby("channel")
+        .agg(
+            requests=("channel", "size"),
+            answered=("answered", "sum"),
+            pending=("pending", "sum"),
+            median_business_days=("business_days", "median"),
+            on_time_rate=("on_time", "mean"),
+        )
+        .reset_index()
+        .sort_values("channel")
+    )
+
+    # resumen por ano y canal
+    yearly_summary = (
+        requests.groupby(["year", "channel"])
+        .agg(
+            requests=("channel", "size"),
+            pending=("pending", "sum"),
+            on_time_rate=("on_time", "mean"),
+        )
+        .reset_index()
+        .sort_values(["year", "channel"])
+    )
+
+    # resumen por dia de entrada, ordenado de lunes a domingo
+    entry_day_summary = (
+        requests.groupby("day_name")
+        .agg(
+            requests=("day_name", "size"),
+            median_calendar_days=("calendar_days", "median"),
+            median_business_days=("business_days", "median"),
+        )
+        .reindex(DAY_ORDER)
+        .reset_index()
+    )
+
+    channel_summary.to_csv(submission_dir / "channel_summary.csv", index=False)
+    yearly_summary.to_csv(submission_dir / "yearly_summary.csv", index=False)
+    entry_day_summary.to_csv(submission_dir / "entry_day_summary.csv", index=False)
+
+    return channel_summary, yearly_summary, entry_day_summary
